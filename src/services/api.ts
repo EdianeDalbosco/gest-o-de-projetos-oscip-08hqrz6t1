@@ -16,6 +16,7 @@ import type {
   OrganizacaoConfigRecord,
   UserRecord,
   SolicitacaoRecord,
+  ExecucaoMetaRecord,
 } from '@/types'
 
 // PROJETOS
@@ -561,4 +562,42 @@ export async function updateSolicitacao(
 
 export async function deleteSolicitacao(id: string): Promise<boolean> {
   return pb.collection('solicitacoes').delete(id)
+}
+
+// EXECUÇÃO FÍSICA DO PROJETO (METAS E ATIVIDADES MENSAIS)
+export async function getExecucaoMetas(filter?: string): Promise<ExecucaoMetaRecord[]> {
+  return pb.collection('execucao_metas').getFullList<ExecucaoMetaRecord>({
+    filter: filter || '',
+    sort: '-competencia,-created',
+    expand: 'projeto,secretaria',
+  })
+}
+
+export async function getExecucaoMetasByProjeto(projetoId: string): Promise<ExecucaoMetaRecord[]> {
+  return pb.collection('execucao_metas').getFullList<ExecucaoMetaRecord>({
+    filter: `projeto = '${projetoId}'`,
+    sort: '-competencia,-created',
+    expand: 'projeto,secretaria',
+  })
+}
+
+export async function createExecucaoMeta(
+  data: Partial<ExecucaoMetaRecord>,
+): Promise<ExecucaoMetaRecord> {
+  return pb.collection('execucao_metas').create<ExecucaoMetaRecord>(data, {
+    expand: 'projeto,secretaria',
+  })
+}
+
+export async function updateExecucaoMeta(
+  id: string,
+  data: Partial<ExecucaoMetaRecord>,
+): Promise<ExecucaoMetaRecord> {
+  return pb.collection('execucao_metas').update<ExecucaoMetaRecord>(id, data, {
+    expand: 'projeto,secretaria',
+  })
+}
+
+export async function deleteExecucaoMeta(id: string): Promise<boolean> {
+  return pb.collection('execucao_metas').delete(id)
 }

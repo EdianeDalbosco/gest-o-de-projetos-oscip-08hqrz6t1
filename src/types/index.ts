@@ -371,3 +371,27 @@ export interface SolicitacaoRecord extends RecordModel {
     secretaria?: SecretariaRecord
   }
 }
+
+// ============================================================
+// EXECUÇÃO FÍSICA DO PROJETO (METAS E ATIVIDADES MENSAIS)
+// ============================================================
+
+/** 'MM/AAAA' (ex.: '07/2026') — competência/mês de referência da meta */
+export type CompetenciaMensal = string
+
+export interface ExecucaoMetaRecord extends RecordModel {
+  projeto: string
+  secretaria?: string
+  competencia: CompetenciaMensal
+  meta: string
+  quantidade_alvo?: number
+  quantidade_realizada?: number
+  observacao?: string
+  criado_por?: string
+  expand?: {
+    projeto?: ProjetoRecord
+    secretaria?: SecretariaRecord
+  }
+}
+
+export type ExecucaoStatusDerivado = 'Não iniciada' | 'Em andamento' | 'Atingida' | 'Atrasada'

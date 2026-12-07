@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-07T03:53:31.805Z",
+  "generatedAt": "2026-12-07T04:28:14.529Z",
   "collections": [
     {
       "name": "users",
@@ -1542,6 +1542,88 @@
         "CREATE INDEX idx_solicitacoes_prazo ON solicitacoes (prazo)",
         "CREATE INDEX `idx_solicitacoes_solicitante` ON `solicitacoes` (solicitante)",
         "CREATE INDEX `idx_solicitacoes_data_solicitacao` ON `solicitacoes` (data_solicitacao)"
+      ]
+    },
+    {
+      "name": "execucao_metas",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.id != ''",
+        "update": "@request.auth.id != ''",
+        "delete": "@request.auth.id != ''"
+      },
+      "fields": [
+        {
+          "name": "projeto",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "projetos"
+        },
+        {
+          "name": "secretaria",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "secretarias"
+        },
+        {
+          "name": "competencia",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "meta",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "quantidade_alvo",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "quantidade_realizada",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "observacao",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "criado_por",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_execucao_metas_projeto ON execucao_metas (projeto)",
+        "CREATE INDEX idx_execucao_metas_competencia ON execucao_metas (competencia)",
+        "CREATE UNIQUE INDEX idx_execucao_metas_unicidade ON execucao_metas (projeto, competencia, meta)"
       ]
     }
   ]
