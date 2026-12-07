@@ -441,7 +441,7 @@ export async function getOrganizacaoConfig(): Promise<OrganizacaoConfigRecord | 
     return list.items[0] || null
   } catch (err) {
     console.error('Erro ao buscar organizacao_config:', err)
-    return null
+    throw err
   }
 }
 
@@ -449,14 +449,16 @@ export async function saveOrganizacaoConfig(
   data: Partial<OrganizacaoConfigRecord>,
   existingId?: string,
 ): Promise<OrganizacaoConfigRecord> {
-  if (existingId) {
-    return pb.collection('organizacao_config').update<OrganizacaoConfigRecord>(existingId, data)
+  // Sempre resolve o registro singleton atual antes de salvar: evita criar um
+  // segundo registro quando o id em cache na tela ficou indefinido/obsoleto.
+  let targetId = existingId
+  if (!targetId) {
+    const current = await getOrganizacaoConfig()
+    targetId = current?.id
   }
 
-  // Tentar buscar se já existe algum antes de criar
-  const current = await getOrganizacaoConfig()
-  if (current) {
-    return pb.collection('organizacao_config').update<OrganizacaoConfigRecord>(current.id, data)
+  if (targetId) {
+    return pb.collection('organizacao_config').update<OrganizacaoConfigRecord>(targetId, data)
   }
   return pb.collection('organizacao_config').create<OrganizacaoConfigRecord>(data)
 }

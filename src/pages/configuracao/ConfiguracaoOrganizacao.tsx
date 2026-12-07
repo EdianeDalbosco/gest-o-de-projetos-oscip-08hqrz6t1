@@ -5,11 +5,6 @@ import {
   Save,
   Loader2,
   CheckCircle2,
-  FileSignature,
-  MapPin,
-  Mail,
-  Phone,
-  ShieldCheck,
   AlertCircle,
   RotateCcw,
 } from 'lucide-react'
@@ -19,12 +14,15 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { toast } from '@/hooks/use-toast'
-import { maskCnpj, maskCpf, maskCpfOrCnpj } from '@/lib/masks'
+import { maskCnpj, maskCpf } from '@/lib/masks'
 import { getOrganizacaoConfig, saveOrganizacaoConfig } from '@/services/api'
+import { getErrorMessage } from '@/lib/pocketbase/errors'
+import { useAuth } from '@/context/AuthContext'
 import { DADOS_CONTRATANTE } from '@/lib/modelosContratoPJ'
 import type { OrganizacaoConfigRecord } from '@/types'
 
 export default function ConfiguracaoOrganizacao() {
+  const { isAuthenticated } = useAuth()
   const [loading, setLoading] = useState(true)
   const [salvando, setSalvando] = useState(false)
   const [configId, setConfigId] = useState<string | undefined>(undefined)
@@ -75,7 +73,9 @@ export default function ConfiguracaoOrganizacao() {
       }
     } catch (err: unknown) {
       console.error(err)
-      setErroMsg('Erro ao carregar dados da organização.')
+      setErroMsg(
+        'Erro ao carregar dados da organização. Verifique sua conexão/sessão e tente novamente.',
+      )
     } finally {
       setLoading(false)
     }
@@ -135,7 +135,20 @@ export default function ConfiguracaoOrganizacao() {
       }
 
       const salvo = await saveOrganizacaoConfig(payload, configId)
+      // Re-sincroniza o formulário com o registro persistido (fonte da verdade).
       setConfigId(salvo.id)
+      setNomeOrganizacao(salvo.nome_organizacao || nomeOrganizacao)
+      setNaturezaJuridica(salvo.natureza_juridica ?? naturezaJuridica)
+      setCnpj(salvo.cnpj || cnpj)
+      setEnderecoCompleto(salvo.endereco_completo || enderecoCompleto)
+      setCidade(salvo.cidade ?? cidade)
+      setEstado(salvo.estado ?? estado)
+      setForo(salvo.foro ?? foro)
+      setTelefone(salvo.telefone ?? telefone)
+      setEmail(salvo.email ?? email)
+      setPresidenteNome(salvo.presidente_nome || presidenteNome)
+      setPresidenteCpf(salvo.presidente_cpf || presidenteCpf)
+      setPresidenteCargo(salvo.presidente_cargo || presidenteCargo)
       setSucessoMsg('Dados da Organização e do Presidente atualizados com sucesso!')
       toast({
         title: 'Configurações salvas',
@@ -144,8 +157,7 @@ export default function ConfiguracaoOrganizacao() {
       })
     } catch (err: unknown) {
       console.error(err)
-      const msg =
-        err instanceof Error ? err.message : 'Falha ao salvar as configurações da organização.'
+      const msg = getErrorMessage(err) || 'Falha ao salvar as configurações da organização.'
       setErroMsg(msg)
       toast({
         variant: 'destructive',
@@ -211,7 +223,27 @@ export default function ConfiguracaoOrganizacao() {
       {erroMsg && (
         <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs sm:text-sm flex items-center gap-3">
           <AlertCircle className="w-5 h-5 text-red-600 shrink-0" />
-          <span>{erroMsg}</span>
+          <span className="flex-1">{erroMsg}</span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={carregarConfig}
+            className="shrink-0 text-xs"
+          >
+            <RotateCcw className="w-3.5 h-3.5 mr-1.5" />
+            Tentar novamente
+          </Button>
+        </div>
+      )}
+
+      {!isAuthenticated && (
+        <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs sm:text-sm flex items-center gap-3">
+          <AlertCircle className="w-5 h-5 shrink-0" />
+          <span>
+            Sua sessão expirou. As alterações não poderão ser salvas — faça login novamente para
+            atualizar os dados.
+          </span>
         </div>
       )}
 
@@ -429,7 +461,7 @@ export default function ConfiguracaoOrganizacao() {
         <div className="flex items-center justify-end gap-3 pt-2">
           <Button
             type="submit"
-            disabled={salvando}
+            disabled={salvando || !isAuthenticated}
             className="bg-[#1FAF7A] hover:bg-[#179C6E] text-white font-semibold text-xs sm:text-sm h-10 px-6 shadow-sm shadow-[#1FAF7A]/25"
           >
             {salvando ? (
