@@ -313,10 +313,7 @@ export default function ElaborarContrato() {
     tipoVinculoInstrumento: tipoVinculoPJ,
     nomeInstrumento:
       tipoVinculoPJ === 'instrumento'
-        ? instrumentoSelecionado?.nome ||
-          instrumentoSelecionado?.numero_instrumento ||
-          orgConfig?.termo_parceria_padrao ||
-          'Termo de Parceria nº 001/2026'
+        ? instrumentoSelecionado?.nome || instrumentoSelecionado?.numero_instrumento || ''
         : undefined,
     nomeOrganizacao: tipoVinculoPJ === 'organizacao' ? nomeOrganizacao : undefined,
     atividadePrincipal,
@@ -345,7 +342,6 @@ export default function ElaborarContrato() {
           cidadeAssinatura: orgConfig.cidade
             ? `${orgConfig.cidade}/${orgConfig.estado || 'MT'}`
             : undefined,
-          termoParceria: orgConfig.termo_parceria_padrao,
         }
       : undefined,
   })
@@ -1001,9 +997,8 @@ ${nomeCLT || '[CONTRATADO]'}`
                     {orgConfig?.endereco_completo || 'Cuiabá/MT'}, representada por{' '}
                     {orgConfig?.presidente_nome || DADOS_CONTRATANTE.representante} (
                     {orgConfig?.presidente_cargo || 'Presidente'}, CPF{' '}
-                    {orgConfig?.presidente_cpf || DADOS_CONTRATANTE.cpfRepresentante}), no âmbito do{' '}
-                    {orgConfig?.termo_parceria_padrao || DADOS_CONTRATANTE.termoParceria}, com Foro
-                    na {orgConfig?.foro || 'Comarca de Cuiabá/MT'}.
+                    {orgConfig?.presidente_cpf || DADOS_CONTRATANTE.cpfRepresentante}
+                    ), com Foro na {orgConfig?.foro || 'Comarca de Cuiabá/MT'}.
                   </p>
                 </div>{' '}
               </div>

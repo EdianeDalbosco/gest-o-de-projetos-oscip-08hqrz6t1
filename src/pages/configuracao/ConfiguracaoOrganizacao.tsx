@@ -39,7 +39,6 @@ export default function ConfiguracaoOrganizacao() {
   const [foro, setForo] = useState(DADOS_CONTRATANTE.foro)
   const [telefone, setTelefone] = useState('(65) 3000-0000')
   const [email, setEmail] = useState('contato@saobento.org.br')
-  const [termoParceriaPadrao, setTermoParceriaPadrao] = useState(DADOS_CONTRATANTE.termoParceria)
 
   // Dados do Presidente / Representante
   const [presidenteNome, setPresidenteNome] = useState(DADOS_CONTRATANTE.representante)
@@ -69,7 +68,6 @@ export default function ConfiguracaoOrganizacao() {
         setForo(cfg.foro || DADOS_CONTRATANTE.foro)
         setTelefone(cfg.telefone || '')
         setEmail(cfg.email || '')
-        setTermoParceriaPadrao(cfg.termo_parceria_padrao || DADOS_CONTRATANTE.termoParceria)
 
         setPresidenteNome(cfg.presidente_nome || DADOS_CONTRATANTE.representante)
         setPresidenteCpf(cfg.presidente_cpf || DADOS_CONTRATANTE.cpfRepresentante)
@@ -94,7 +92,6 @@ export default function ConfiguracaoOrganizacao() {
     setPresidenteNome(DADOS_CONTRATANTE.representante)
     setPresidenteCpf(DADOS_CONTRATANTE.cpfRepresentante)
     setPresidenteCargo('Presidente')
-    setTermoParceriaPadrao(DADOS_CONTRATANTE.termoParceria)
     toast({
       title: 'Valores restaurados para o padrão',
       description: 'Lembre-se de clicar em "Salvar Configurações" para persistir as alterações.',
@@ -132,7 +129,6 @@ export default function ConfiguracaoOrganizacao() {
         foro: foro.trim(),
         telefone: telefone.trim(),
         email: email.trim(),
-        termo_parceria_padrao: termoParceriaPadrao.trim(),
         presidente_nome: presidenteNome.trim(),
         presidente_cpf: presidenteCpf.trim(),
         presidente_cargo: presidenteCargo.trim() || 'Presidente',
@@ -342,18 +338,6 @@ export default function ConfiguracaoOrganizacao() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="contato@organizacao.org.br"
-                  className="text-xs"
-                />
-              </div>
-
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label className="text-xs font-semibold text-[#1E293B]">
-                  Termo de Parceria Padrão (Referência)
-                </Label>
-                <Input
-                  value={termoParceriaPadrao}
-                  onChange={(e) => setTermoParceriaPadrao(e.target.value)}
-                  placeholder="Ex: Termo de Parceria nº 001/2026, firmado entre a CONTRATANTE e a Prefeitura..."
                   className="text-xs"
                 />
               </div>
