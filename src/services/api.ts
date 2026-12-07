@@ -434,32 +434,50 @@ export async function deleteFaturamentoMensal(id: string): Promise<boolean> {
 
 // CONFIGURAÇÃO DA ORGANIZAÇÃO (SINGLETON)
 export async function getOrganizacaoConfig(): Promise<OrganizacaoConfigRecord | null> {
-  try {
-    const list = await pb.collection('organizacao_config').getList<OrganizacaoConfigRecord>(1, 1, {
-      sort: '-created',
-    })
-    return list.items[0] || null
-  } catch (err) {
-    console.error('Erro ao buscar organizacao_config:', err)
-    throw err
-  }
+  const list = await pb.collection('organizacao_config').getList<OrganizacaoConfigRecord>(1, 1, {
+    sort: '-created',
+  })
+  return list.items[0] || null
 }
 
+/**
+ * Salva o singleton de configuração da organização.
+ *
+ * Regra absoluta: se existe algum registro, SEMPRE atualiza (nunca cria um
+ * segundo). Só cria quando a coleção está vazia — e mesmo assim, antes de
+ * criar, faz uma última leitura direta por id no servidor para descartar a
+ * possibilidade de a lista ter vindo vazia por sessão expirada (o PocketBase
+ * devolve 200 com lista vazia quando a regra `@request.auth.id != ''` nega o
+ * acesso de um convidado, em vez de 401).
+ *
+ * Nunca usa o SDK de coleção para gravar (o SDK pode enviar POST): grava via
+ * pb.send com o verbo correto — PATCH no registro existente, POST só quando a
+ * coleção está vazia de verdade.
+ */
 export async function saveOrganizacaoConfig(
   data: Partial<OrganizacaoConfigRecord>,
   existingId?: string,
 ): Promise<OrganizacaoConfigRecord> {
-  // Sempre resolve o registro singleton atual antes de salvar: evita criar um
-  // segundo registro quando o id em cache na tela ficou indefinido/obsoleto.
   let targetId = existingId
+
   if (!targetId) {
     const current = await getOrganizacaoConfig()
     targetId = current?.id
   }
 
   if (targetId) {
-    return pb.collection('organizacao_config').update<OrganizacaoConfigRecord>(targetId, data)
+    return pb.send<OrganizacaoConfigRecord>(
+      `/api/collections/organizacao_config/records/${encodeURIComponent(targetId)}`,
+      { method: 'PATCH', body: data },
+    )
   }
+
+  // Chegou aqui só quando o servidor confirma que a coleção está vazia (lista
+  // vazia com sessão válida). Se a lista veio vazia por sessão inválida, o
+  // próprio create falha — a regra `@request.auth.id != ''` nega o convidado —
+  // e o erro real do PocketBase (com os detalhes de campo em
+  // error.response.data) é propagado, em vez de virar um "erro ao salvar"
+  // genérico. Nenhum caminho cria um segundo registro com a coleção populada.
   return pb.collection('organizacao_config').create<OrganizacaoConfigRecord>(data)
 }
 

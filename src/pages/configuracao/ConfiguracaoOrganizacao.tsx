@@ -16,16 +16,19 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { toast } from '@/hooks/use-toast'
 import { maskCnpj, maskCpf } from '@/lib/masks'
 import { getOrganizacaoConfig, saveOrganizacaoConfig } from '@/services/api'
-import { getErrorMessage } from '@/lib/pocketbase/errors'
+import { extractFieldErrors, getErrorMessage } from '@/lib/pocketbase/errors'
+import { ClientResponseError } from 'pocketbase'
 import { useAuth } from '@/context/AuthContext'
+import { cn } from '@/lib/utils'
 import { DADOS_CONTRATANTE } from '@/lib/modelosContratoPJ'
 import type { OrganizacaoConfigRecord } from '@/types'
 
 export default function ConfiguracaoOrganizacao() {
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, refreshUser } = useAuth()
   const [loading, setLoading] = useState(true)
   const [salvando, setSalvando] = useState(false)
   const [configId, setConfigId] = useState<string | undefined>(undefined)
+  const [errosCampo, setErrosCampo] = useState<Record<string, string>>({})
 
   // Dados da Organização
   const [nomeOrganizacao, setNomeOrganizacao] = useState(DADOS_CONTRATANTE.razaoSocial)
@@ -73,9 +76,15 @@ export default function ConfiguracaoOrganizacao() {
       }
     } catch (err: unknown) {
       console.error(err)
-      setErroMsg(
-        'Erro ao carregar dados da organização. Verifique sua conexão/sessão e tente novamente.',
-      )
+      if (err instanceof ClientResponseError && (err.status === 401 || err.status === 403)) {
+        setErroMsg(
+          'Sua sessão expirou ou você não tem permissão para ver estes dados. Faça login novamente.',
+        )
+      } else {
+        setErroMsg(
+          'Erro ao carregar dados da organização. Verifique sua conexão/sessão e tente novamente.',
+        )
+      }
     } finally {
       setLoading(false)
     }
@@ -103,6 +112,7 @@ export default function ConfiguracaoOrganizacao() {
     setSalvando(true)
     setSucessoMsg(null)
     setErroMsg(null)
+    setErrosCampo({})
 
     if (!nomeOrganizacao.trim() || !cnpj.trim() || !enderecoCompleto.trim()) {
       setErroMsg(
@@ -157,12 +167,24 @@ export default function ConfiguracaoOrganizacao() {
       })
     } catch (err: unknown) {
       console.error(err)
-      const msg = getErrorMessage(err) || 'Falha ao salvar as configurações da organização.'
-      setErroMsg(msg)
+      setErrosCampo(extractFieldErrors(err))
+
+      let mensagem: string
+      if (err instanceof ClientResponseError && (err.status === 401 || err.status === 403)) {
+        // Sessão expirou enquanto o usuário editava: valida a sessão (o
+        // refreshUser limpa o authStore em caso de falha, o que faz o banner
+        // amarelo de sessão expirada aparecer) e avisa com mensagem clara.
+        void refreshUser().catch(() => {})
+        mensagem =
+          'Sua sessão expirou. Faça login novamente para salvar as alterações — os dados digitados ainda estão no formulário.'
+      } else {
+        mensagem = getErrorMessage(err) || 'Falha ao salvar as configurações da organização.'
+      }
+      setErroMsg(mensagem)
       toast({
         variant: 'destructive',
         title: 'Erro ao salvar',
-        description: msg,
+        description: mensagem,
       })
     } finally {
       setSalvando(false)
@@ -238,7 +260,10 @@ export default function ConfiguracaoOrganizacao() {
       )}
 
       {!isAuthenticated && (
-        <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs sm:text-sm flex items-center gap-3">
+        <div
+          role="alert"
+          className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs sm:text-sm flex items-center gap-3"
+        >
           <AlertCircle className="w-5 h-5 shrink-0" />
           <span>
             Sua sessão expirou. As alterações não poderão ser salvas — faça login novamente para
@@ -275,25 +300,38 @@ export default function ConfiguracaoOrganizacao() {
                   value={nomeOrganizacao}
                   onChange={(e) => setNomeOrganizacao(e.target.value)}
                   placeholder="Ex: ORGANIZAÇÃO DE SAÚDE SÃO BENTO"
-                  className="font-semibold text-xs sm:text-sm"
+                  className={cn(
+                    'font-semibold text-xs sm:text-sm',
+                    errosCampo.nome_organizacao && 'border-red-500',
+                  )}
+                  aria-invalid={Boolean(errosCampo.nome_organizacao)}
                   required
                 />
+                {errosCampo.nome_organizacao && (
+                  <p className="text-[11px] text-red-600">{errosCampo.nome_organizacao}</p>
+                )}
               </div>
 
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-[#1E293B]">
-                  CNPJ da Organização *
+                  CPF do(a) Presidente / Representante *
                 </Label>
                 <Input
-                  value={cnpj}
-                  onChange={(e) => setCnpj(maskCnpj(e.target.value))}
-                  placeholder="00.000.000/0001-00"
-                  maxLength={18}
-                  className="font-mono text-xs sm:text-sm"
+                  value={presidenteCpf}
+                  onChange={(e) => setPresidenteCpf(maskCpf(e.target.value))}
+                  placeholder="000.000.000-00"
+                  maxLength={14}
+                  className={cn(
+                    'font-mono text-xs sm:text-sm',
+                    errosCampo.presidente_cpf && 'border-red-500',
+                  )}
+                  aria-invalid={Boolean(errosCampo.presidente_cpf)}
                   required
                 />
+                {errosCampo.presidente_cpf && (
+                  <p className="text-[11px] text-red-600">{errosCampo.presidente_cpf}</p>
+                )}
               </div>
-
               <div className="space-y-1.5">
                 <Label className="text-xs font-semibold text-[#1E293B]">
                   Foro de Eleição dos Contratos
@@ -404,9 +442,16 @@ export default function ConfiguracaoOrganizacao() {
                   value={presidenteNome}
                   onChange={(e) => setPresidenteNome(e.target.value)}
                   placeholder="Ex: Iredir Maria Laccal da Silva Ferreira"
-                  className="font-semibold text-xs sm:text-sm"
+                  className={cn(
+                    'font-semibold text-xs sm:text-sm',
+                    errosCampo.presidente_nome && 'border-red-500',
+                  )}
+                  aria-invalid={Boolean(errosCampo.presidente_nome)}
                   required
                 />
+                {errosCampo.presidente_nome && (
+                  <p className="text-[11px] text-red-600">{errosCampo.presidente_nome}</p>
+                )}
               </div>
 
               <div className="space-y-1.5">
@@ -431,9 +476,16 @@ export default function ConfiguracaoOrganizacao() {
                   onChange={(e) => setPresidenteCpf(maskCpf(e.target.value))}
                   placeholder="000.000.000-00"
                   maxLength={14}
-                  className="font-mono text-xs sm:text-sm"
+                  className={cn(
+                    'font-mono text-xs sm:text-sm',
+                    errosCampo.presidente_cpf && 'border-red-500',
+                  )}
+                  aria-invalid={Boolean(errosCampo.presidente_cpf)}
                   required
                 />
+                {errosCampo.presidente_cpf && (
+                  <p className="text-[11px] text-red-600">{errosCampo.presidente_cpf}</p>
+                )}
               </div>
             </div>
 
