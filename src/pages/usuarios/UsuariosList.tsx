@@ -22,6 +22,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import {
@@ -120,6 +121,7 @@ export default function UsuariosList() {
   const [formRole, setFormRole] = useState<UserRole>('operador')
   const [formEquipe, setFormEquipe] = useState<UserEquipe>('Administração')
   const [formCargo, setFormCargo] = useState('')
+  const [formDescricao, setFormDescricao] = useState('')
   const [formAtivo, setFormAtivo] = useState(true)
   const [formError, setFormError] = useState<string | null>(null)
 
@@ -153,6 +155,7 @@ export default function UsuariosList() {
     setFormRole('operador')
     setFormEquipe('Administração')
     setFormCargo('')
+    setFormDescricao('')
     setFormAtivo(true)
     setFormError(null)
     setModalOpen(true)
@@ -167,6 +170,7 @@ export default function UsuariosList() {
     setFormRole(user.role || 'operador')
     setFormEquipe(user.equipe || 'Administração')
     setFormCargo(user.cargo || '')
+    setFormDescricao(user.descricao || '')
     setFormAtivo(user.ativo !== false)
     setFormError(null)
     setModalOpen(true)
@@ -210,6 +214,7 @@ export default function UsuariosList() {
           role: formRole,
           equipe: formEquipe,
           cargo: formCargo.trim(),
+          descricao: formDescricao.trim(),
           ativo: formAtivo,
         }
         await updateUser(editingUser.id, payload)
@@ -227,6 +232,7 @@ export default function UsuariosList() {
           role: formRole,
           equipe: formEquipe,
           cargo: formCargo.trim(),
+          descricao: formDescricao.trim(),
           ativo: formAtivo,
         }
         await createUser(payload)
@@ -289,9 +295,14 @@ export default function UsuariosList() {
     const nome = (u.name || '').toLowerCase()
     const email = (u.email || '').toLowerCase()
     const cargo = (u.cargo || '').toLowerCase()
+    const descricao = (u.descricao || '').toLowerCase()
     const query = searchTerm.toLowerCase()
 
-    const matchSearch = nome.includes(query) || email.includes(query) || cargo.includes(query)
+    const matchSearch =
+      nome.includes(query) ||
+      email.includes(query) ||
+      cargo.includes(query) ||
+      descricao.includes(query)
     const matchRole = filterRole === 'todos' || (u.role || 'operador') === filterRole
     const matchEquipe = filterEquipe === 'todas' || (u.equipe || 'Administração') === filterEquipe
 
@@ -507,7 +518,17 @@ export default function UsuariosList() {
                         </p>
                       </td>
 
-                      <td className="py-3.5 px-4 text-[#1E293B] font-medium">{u.cargo || '—'}</td>
+                      <td className="py-3.5 px-4">
+                        <span className="text-[#1E293B] font-medium block">{u.cargo || '—'}</span>
+                        {u.descricao && (
+                          <p
+                            className="text-[11px] text-[#94A3B8] mt-0.5 leading-snug max-w-[240px] truncate"
+                            title={u.descricao}
+                          >
+                            {u.descricao}
+                          </p>
+                        )}
+                      </td>
 
                       <td className="py-3.5 px-4">
                         {u.ativo !== false ? (
@@ -701,6 +722,23 @@ export default function UsuariosList() {
                 </Select>
                 <p className="text-[11px] text-slate-500 mt-1">
                   {ROLES_CONFIG[formRole].descricao}
+                </p>
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="form-descricao" className="text-xs font-semibold text-[#1E293B]">
+                  Descrição / Observações
+                </Label>
+                <Textarea
+                  id="form-descricao"
+                  value={formDescricao}
+                  onChange={(e) => setFormDescricao(e.target.value.slice(0, 500))}
+                  placeholder="Anotações livres sobre o colaborador (opcional)..."
+                  className="text-xs min-h-[72px]"
+                  maxLength={500}
+                />
+                <p className="text-[11px] text-slate-500">
+                  Campo opcional — até 500 caracteres ({formDescricao.length}/500)
                 </p>
               </div>
 

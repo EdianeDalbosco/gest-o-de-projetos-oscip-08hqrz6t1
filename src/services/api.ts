@@ -503,6 +503,7 @@ export interface CreateUserData {
   role?: string
   equipe?: string
   cargo?: string
+  descricao?: string
   ativo?: boolean
 }
 
