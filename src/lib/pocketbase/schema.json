@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-14T04:21:46.551Z",
+  "generatedAt": "2026-12-14T04:36:04.623Z",
   "collections": [
     {
       "name": "users",
@@ -68,6 +68,12 @@
         {
           "name": "ativo",
           "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "descricao",
+          "type": "text",
           "required": false,
           "system": false
         }
