@@ -128,6 +128,7 @@ export default function SolicitacoesList() {
   const [usuarios, setUsuarios] = useState<UserRecord[]>([])
   const [orgConfig, setOrgConfig] = useState<OrganizacaoConfigRecord | null>(null)
   const [loading, setLoading] = useState(true)
+  const [erroCarregamento, setErroCarregamento] = useState(false)
 
   // View Mode: 'list' ou 'kanban' persistido no localStorage
   const [viewMode, setViewMode] = useState<'list' | 'kanban'>(() => {
@@ -176,8 +177,10 @@ export default function SolicitacoesList() {
 
       if (sRes.status === 'fulfilled') {
         setSolicitacoes(Array.isArray(sRes.value) ? sRes.value : [])
+        setErroCarregamento(false)
       } else {
         console.error('Erro ao buscar solicitacoes:', sRes.reason)
+        setErroCarregamento(true)
         toast({
           title: 'Erro ao carregar solicitações',
           description: 'Não foi possível carregar a lista de solicitações.',
@@ -438,7 +441,13 @@ export default function SolicitacoesList() {
         payload.conclusao = providencia
       }
       const updated = await updateSolicitacao(id, payload)
-      setSolicitacoes((prev) => prev.map((s) => (s.id === id ? { ...s, ...updated } : s)))
+      // Preserva expand: a resposta do update pode vir sem expand e apagaria
+      // projeto/secretaria exibidos no registro (vínculo "sumia" da tela).
+      setSolicitacoes((prev) =>
+        prev.map((s) =>
+          s.id === id ? { ...s, ...updated, expand: updated.expand ?? s.expand } : s,
+        ),
+      )
       toast({
         title: 'Status atualizado',
         description: `Solicitação alterada para "${novoStatus}".`,
@@ -918,6 +927,35 @@ export default function SolicitacoesList() {
         </div>
       </div>
 
+      {/* Banner de erro de carregamento com Tentar novamente */}
+      {!loading && erroCarregamento && (
+        <div
+          role="alert"
+          className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-rose-200 bg-rose-50"
+        >
+          <div className="flex items-start gap-2">
+            <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+            <div>
+              <p className="text-sm font-semibold text-rose-800">
+                Erro ao carregar as solicitações
+              </p>
+              <p className="text-xs text-rose-700">
+                Não foi possível buscar os registros no servidor. Verifique a conexão e tente
+                novamente.
+              </p>
+            </div>
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={fetchData}
+            className="text-xs font-semibold border-rose-300 text-rose-800 hover:bg-rose-100 bg-white shrink-0"
+          >
+            Tentar novamente
+          </Button>
+        </div>
+      )}
+
       {/* Conteúdo: Visualização LISTA ou KANBAN */}
       {loading ? (
         <div className="py-20 text-center flex flex-col items-center justify-center gap-2">
@@ -1059,13 +1097,20 @@ export default function SolicitacoesList() {
                             {getNomeResponsavel(s.responsavel) || '—'}
                           </td>
                           <td className="py-3 px-3 text-[#475569]">
-                            {s.expand?.projeto ? (
+                            {s.expand?.projeto || s.expand?.secretaria ? (
                               <div className="flex flex-col">
-                                <span className="font-semibold text-[#1E293B] line-clamp-1">
-                                  {s.expand.projeto.nome}
-                                </span>
+                                {s.expand?.projeto ? (
+                                  <span className="font-semibold text-[#1E293B] line-clamp-1">
+                                    {s.expand.projeto.nome}
+                                  </span>
+                                ) : (
+                                  <span className="italic text-[#94A3B8] line-clamp-1">
+                                    Geral / Não vinculado
+                                  </span>
+                                )}
                                 {s.expand?.secretaria && (
-                                  <span className="text-[10px] text-[#94A3B8] line-clamp-1">
+                                  <span className="text-[10px] text-[#94A3B8] line-clamp-1 flex items-center gap-1">
+                                    <Building2 className="w-3 h-3 shrink-0" />
                                     {s.expand.secretaria.nome}
                                   </span>
                                 )}
@@ -1288,10 +1333,20 @@ export default function SolicitacoesList() {
                           )}
 
                           {/* Projeto Vinculado */}
-                          {item.expand?.projeto && (
-                            <div className="mt-2 pt-2 border-t border-slate-100 flex items-center gap-1.5 text-[10px] text-[#475569] font-medium">
-                              <FolderKanban className="w-3 h-3 text-[#1FAF7A] shrink-0" />
-                              <span className="truncate">{item.expand.projeto.nome}</span>
+                          {(item.expand?.projeto || item.expand?.secretaria) && (
+                            <div className="mt-2 pt-2 border-t border-slate-100 flex flex-col gap-1 text-[10px] text-[#475569] font-medium">
+                              {item.expand?.projeto && (
+                                <div className="flex items-center gap-1.5">
+                                  <FolderKanban className="w-3 h-3 text-[#1FAF7A] shrink-0" />
+                                  <span className="truncate">{item.expand.projeto.nome}</span>
+                                </div>
+                              )}
+                              {item.expand?.secretaria && (
+                                <div className="flex items-center gap-1.5">
+                                  <Building2 className="w-3 h-3 text-[#94A3B8] shrink-0" />
+                                  <span className="truncate">{item.expand.secretaria.nome}</span>
+                                </div>
+                              )}
                             </div>
                           )}
 
@@ -1408,10 +1463,18 @@ export default function SolicitacoesList() {
                 </div>
                 <div>
                   <span className="text-[10px] text-[#64748B] block">Projeto / Secretaria</span>
-                  <span className="font-medium text-[#1E293B]">
-                    {viewingSolicitacao.expand?.projeto?.nome || 'Geral / Não vinculado'}
-                    {viewingSolicitacao.expand?.secretaria &&
-                      ` (${viewingSolicitacao.expand.secretaria.nome})`}
+                  <span className="font-medium text-[#1E293B] flex flex-col">
+                    {viewingSolicitacao.expand?.projeto ? (
+                      <span>{viewingSolicitacao.expand.projeto.nome}</span>
+                    ) : (
+                      <span>Geral / Não vinculado</span>
+                    )}
+                    {viewingSolicitacao.expand?.secretaria ? (
+                      <span className="text-[11px] text-[#64748B] flex items-center gap-1 mt-0.5">
+                        <Building2 className="w-3 h-3 shrink-0" />
+                        {viewingSolicitacao.expand.secretaria.nome}
+                      </span>
+                    ) : null}
                   </span>
                 </div>
               </div>
