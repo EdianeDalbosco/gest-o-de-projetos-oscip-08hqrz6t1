@@ -240,7 +240,10 @@ export default function UsuariosList() {
       await carregarUsuarios()
     } catch (err: unknown) {
       console.error(err)
-      const msg = err instanceof Error ? err.message : 'Falha ao salvar usuário no sistema.'
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Falha ao salvar usuário no sistema. Verifique os dados e tente novamente.'
       setFormError(msg)
     } finally {
       setSubmitting(false)

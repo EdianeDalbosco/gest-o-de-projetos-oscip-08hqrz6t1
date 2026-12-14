@@ -1,4 +1,6 @@
 import pb from '@/lib/pocketbase/client'
+import { ClientResponseError } from 'pocketbase'
+import { extractFieldErrors } from '@/lib/pocketbase/errors'
 import type {
   ProjetoRecord,
   ContratoRecord,
@@ -505,15 +507,120 @@ export interface CreateUserData {
 }
 
 export async function createUser(data: CreateUserData): Promise<UserRecord> {
-  return pb.collection('users').create<UserRecord>({
-    ...data,
-    emailVisibility: false,
-    verified: true,
-  })
+  // ATENÇÃO: nunca enviar `verified` na criação via API regular — o PocketBase
+  // rejeita com 400 "validation_values_mismatch" quando um não-superusuário
+  // tenta definir o estado de verificação (era a causa do erro genérico
+  // "Failed to create record." no cadastro de usuários).
+  try {
+    return await pb.collection('users').create<UserRecord>({
+      ...data,
+      emailVisibility: false,
+    })
+  } catch (err) {
+    throw traduzirErroUsuario(err)
+  }
+}
+
+/**
+ * Converte o erro do PocketBase em uma mensagem específica e legível,
+ * priorizando os erros por campo (error.response.data) em vez do genérico
+ * "Failed to create record.".
+ */
+export function traduzirErroUsuario(err: unknown): Error {
+  if (err instanceof ClientResponseError) {
+    const fieldErrors = extractFieldErrors(err)
+    const fieldLabels: Record<string, string> = {
+      email: 'E-mail',
+      password: 'Senha',
+      passwordConfirm: 'Confirmação de senha',
+      name: 'Nome',
+      role: 'Perfil de acesso',
+      equipe: 'Equipe',
+      cargo: 'Cargo',
+      verified: 'Verificação de e-mail',
+    }
+    const codeByField: Partial<Record<string, string>> = {}
+    const data = err.response?.data
+    if (data && typeof data === 'object') {
+      for (const [field, detail] of Object.entries(data)) {
+        if (detail && typeof detail === 'object' && 'code' in detail) {
+          codeByField[field] = String((detail as { code?: unknown }).code)
+        }
+      }
+    }
+
+    // E-mail já cadastrado
+    if (
+      codeByField.email === 'validation_invalid_email' ||
+      (typeof err.response?.message === 'string' &&
+        /unique|already exists/i.test(err.response.message))
+    ) {
+      return new Error(
+        'Este e-mail já está cadastrado no sistema. Use outro e-mail ou recupere o acesso pela tela "Esqueci minha senha".',
+      )
+    }
+
+    // Senha fora da regra (curta ou igual ao e-mail)
+    const senhaErro = Object.entries(fieldErrors)
+      .filter(([field, message]) => ['password', 'passwordConfirm'].includes(field))
+      .map(([field, message]) => {
+        const rotulo = fieldLabels[field]
+        if (/at least 8|8 characters/i.test(message)) {
+          return `A senha deve ter no mínimo 8 caracteres.`
+        }
+        if (/same as.*email|email.*same/i.test(message)) {
+          return `A senha não pode ser igual ao e-mail.`
+        }
+        return `${rotulo}: ${message}`
+      })
+    if (senhaErro.length > 0) {
+      return new Error(senhaErro.join(' '))
+    }
+
+    // Outros erros de campo (ex.: verificação, valores de select inválidos)
+    const outros = Object.entries(fieldErrors).map(([field, message]) => {
+      const rotulo = fieldLabels[field] || field
+      if (field === 'verified') {
+        return 'Não foi possível definir o usuário como verificado automaticamente.'
+      }
+      return `${rotulo}: ${message}`
+    })
+    if (outros.length > 0) {
+      return new Error(outros.join(' '))
+    }
+
+    // Erro sem detalhes de campo (ex.: regra de acesso negada)
+    if (err.status === 400) {
+      const msgApi = typeof err.response?.message === 'string' ? err.response.message : ''
+      return new Error(
+        msgApi && !/^failed to (create|update) record/i.test(msgApi)
+          ? msgApi
+          : 'Não foi possível salvar o usuário. Verifique os dados informados e tente novamente.',
+      )
+    }
+    if (err.status === 403) {
+      return new Error(
+        'Você não tem permissão para criar usuários. Solicite acesso a um administrador.',
+      )
+    }
+    if (err.status === 0 || err.isAbort) {
+      return new Error('Falha de conexão com o servidor. Verifique sua internet e tente novamente.')
+    }
+    return new Error(
+      typeof err.response?.message === 'string' && err.response.message
+        ? err.response.message
+        : 'Falha ao salvar usuário no sistema.',
+    )
+  }
+  return err instanceof Error ? err : new Error('Falha ao salvar usuário no sistema.')
 }
 
 export async function updateUser(id: string, data: Partial<UserRecord>): Promise<UserRecord> {
-  return pb.collection('users').update<UserRecord>(id, data)
+  try {
+    return await pb.collection('users').update<UserRecord>(id, data)
+  } catch (err) {
+    throw traduzirErroUsuario(err)
+  }
 }
 
 export async function deleteUser(id: string): Promise<boolean> {

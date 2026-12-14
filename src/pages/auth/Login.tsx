@@ -13,8 +13,8 @@ export default function Login() {
   const navigate = useNavigate()
   const location = useLocation()
 
-  const [email, setEmail] = useState('edianedalbosco@gmail.com')
-  const [password, setPassword] = useState('Skip@Pass')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [rememberMe, setRememberMe] = useState(true)
   const [errors, setErrors] = useState<{ email?: string; password?: string; general?: string }>({})
   const [loading, setLoading] = useState(false)
@@ -138,14 +138,6 @@ export default function Login() {
             'Entrar'
           )}
         </Button>
-
-        <div className="pt-3 text-center">
-          <p className="text-xs text-[#64748B]">
-            Credenciais padrão:{' '}
-            <span className="font-mono text-[#1E293B]">edianedalbosco@gmail.com</span> /{' '}
-            <span className="font-mono text-[#1E293B]">Skip@Pass</span>
-          </p>
-        </div>
       </form>
     </AuthLayout>
   )
